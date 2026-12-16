@@ -1,70 +1,74 @@
 # EarAlarm
 
-イヤホンからだけ鳴る、Android 用の目覚まし時計です。
+English | [日本語](README_JA.md)
 
-一般的なアラームはイヤホンを挿していてもスピーカーから鳴ります。EarAlarm はアラームをメディア音として再生し、出力先をイヤホンに指定するので、周りの人を起こさずに自分だけ起きられます。鳴っている間だけ音量を上げ、止めると元の音量に戻します。
+An Android alarm clock that rings only through your earphones.
 
-## 機能
+Most alarm apps play through the speaker even when earphones are plugged in. EarAlarm plays the alarm as media audio and routes it to your earphones, so you can wake up without waking anyone else. It raises the volume only while the alarm is ringing and restores it when you stop the alarm.
 
-- 複数のアラーム（オンの間は毎日鳴ります）
-- アラームごとに設定できる項目
-  - 音量（鳴り始めは小さく、15 秒かけて設定値まで上げます）
-  - バイブレーション
-  - スヌーズ（オフ / 5 / 10 / 15 分）
-  - アラーム音（端末のアラーム音、または端末内の音声ファイル）
-  - イヤホン未接続時にスピーカーで鳴らすかどうか（オフなら振動のみ）
-  - テスト（その設定のまま今すぐ鳴らす）
-- 有線・USB・Bluetooth のイヤホンに対応
-- 鳴動中にイヤホンが抜けてもスピーカーに切り替わりません（スピーカー設定がオフの場合）
-- ロック画面の上に「停止」「スヌーズ」を表示
-- 10 分鳴り続けると自動で停止
-- 再起動や時刻・タイムゾーン変更の後も予約を復元
+## Features
 
-## 動作環境
+- Multiple alarms (each repeats every day while it is on)
+- Per-alarm settings:
+  - Volume (starts low and rises to the set level over 15 seconds)
+  - Vibration
+  - Snooze (off / 5 / 10 / 15 minutes)
+  - Alarm sound (the device's alarm sound, or any audio file on the device)
+  - Whether to ring through the speaker when no earphones are connected (if off, it only vibrates)
+  - Test (rings right now with that alarm's settings)
+- Works with wired, USB and Bluetooth earphones
+- Does not switch to the speaker if the earphones are unplugged while ringing (unless the speaker setting is on)
+- Stop and snooze screen shown over the lock screen
+- Stops automatically after ringing for 10 minutes
+- Alarms are restored after a reboot or a change of time or time zone
 
-Android 9 以上
+## Requirements
 
-## インストール
+Android 9 or later
 
-1. [Releases](https://github.com/sora0116/EarAlarm/releases) から `EarAlarm-*.apk` をダウンロードします。
-2. 端末で開いてインストールします（「提供元不明のアプリ」の許可を求められます）。
+## Install
 
-PC から入れる場合:
+1. Download `EarAlarm-*.apk` from [Releases](https://github.com/sora0116/EarAlarm/releases).
+2. Open it on your device and install it (you will be asked to allow installs from unknown sources).
+
+To install from a PC:
 
 ```sh
 adb install -r EarAlarm-1.0.0.apk
 ```
 
-初回起動時に通知の許可を求められます。必要な許可が足りないときは画面下部に表示され、タップすると設定画面が開きます。
+On first launch the app asks for notification permission. If a required permission is missing, a message appears at the bottom of the screen; tap it to open the matching settings page.
 
-| 許可 | 用途 |
+| Permission | Used for |
 | --- | --- |
-| 通知 | 鳴動中の通知と停止・スヌーズボタン |
-| 全画面通知 | ロック画面の上に鳴動画面を表示 |
-| アラームとリマインダー | 指定時刻ちょうどに鳴らす |
+| Notifications | The ringing notification and its stop and snooze buttons |
+| Full-screen notifications | Showing the ringing screen over the lock screen |
+| Alarms & reminders | Ringing at the exact time |
 
-## 使い方
+## Usage
 
-- **＋ 追加**: 時刻を選んでアラームを追加
-- **時刻をタップ**: 時刻を変更
-- **スイッチ**: オン / オフ
-- **▾**: そのアラームの設定パネルを開く（音量・振動・スヌーズ・アラーム音・スピーカー設定・テスト・削除）
+- **＋ 追加 (Add)**: pick a time to add an alarm
+- **Tap the time**: change it
+- **Switch**: turn the alarm on or off
+- **▾**: open that alarm's settings (volume, vibration, snooze, sound, speaker fallback, test, delete)
 
-## 注意
+The app's interface is in Japanese.
 
-- 振動もスピーカー設定もオフにしたアラームは、イヤホン未接続時に音も振動も出ません。
-- EU 向けなど一部の端末では、イヤホンで大きな音量にすると警告が出る機能があり、アプリからはその上限を超えて音量を上げられないことがあります。
-- 「サイレントモード」でメディア音を消す設定にしていると鳴りません。
+## Notes
 
-## ビルド
+- An alarm with both vibration and the speaker setting turned off makes no sound and no vibration when no earphones are connected.
+- Some devices (for example those sold in the EU) warn when earphone volume is set high, and apps may not be able to raise the volume above that limit.
+- If Do Not Disturb is set to mute media, the alarm will not be heard.
 
-Docker だけでビルドできます（JDK 17 / Android SDK 35 / Gradle 8.9 入りのイメージを作ります）。
+## Build
+
+Only Docker is needed. First build an image with JDK 17, Android SDK 35 and Gradle 8.9:
 
 ```sh
 docker build -t earalarm-build docker
 ```
 
-署名キーを用意します（初回のみ）。
+Create a signing key (first time only):
 
 ```sh
 docker run --rm -v "$PWD:/project" earalarm-build \
@@ -72,27 +76,27 @@ docker run --rm -v "$PWD:/project" earalarm-build \
   -alias earalarm -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=EarAlarm"
 ```
 
-APK をビルドします。
+Build the APK:
 
 ```sh
 docker run --rm -v "$PWD:/project" -v earalarm-gradle:/root/.gradle earalarm-build \
   gradle --no-daemon assembleRelease
 ```
 
-`app/build/outputs/apk/release/app-release.apk` ができます。Android Studio でプロジェクトを開いてビルドすることもできます。
+The APK is written to `app/build/outputs/apk/release/app-release.apk`. You can also open the project in Android Studio and build it there.
 
-### 署名キーについて
+### About the signing key
 
-`signing.keystore` は Git に含めていません。Android は署名の異なる APK での上書き更新を拒否するので、キーを作り直すと、インストール済みのアプリを一度アンインストールしないと更新できなくなります。自分でビルドした APK は Releases の APK とは署名が異なります。
+`signing.keystore` is not in Git. Android refuses to update an app with an APK signed by a different key, so if you create a new key you must uninstall the installed app before you can update it. An APK you build yourself is signed differently from the one on Releases.
 
-## 構成
+## Project layout
 
-| ファイル | 役割 |
+| File | Role |
 | --- | --- |
-| `MainActivity.kt` | アラーム一覧と設定パネル |
-| `RingActivity.kt` | 鳴動画面（停止・スヌーズ） |
-| `AlarmService.kt` | 鳴動。イヤホンへの出力指定、音量の上げ下げ、振動 |
-| `Scheduler.kt` | `AlarmManager.setAlarmClock` による予約・スヌーズ |
-| `AlarmReceiver.kt` | 予約時刻に鳴動サービスを起動し、翌日分を予約 |
-| `BootReceiver.kt` | 再起動・時刻変更後に予約を復元 |
-| `Prefs.kt` | アラームと設定の保存 |
+| `MainActivity.kt` | Alarm list and settings panels |
+| `RingActivity.kt` | Ringing screen (stop and snooze) |
+| `AlarmService.kt` | Ringing: routes audio to the earphones, raises and restores the volume, vibrates |
+| `Scheduler.kt` | Schedules alarms and snoozes with `AlarmManager.setAlarmClock` |
+| `AlarmReceiver.kt` | Starts the ringing service at the alarm time and schedules the next day |
+| `BootReceiver.kt` | Restores alarms after a reboot or a time change |
+| `Prefs.kt` | Stores alarms and their settings |
