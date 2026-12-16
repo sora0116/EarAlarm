@@ -59,6 +59,7 @@ class AlarmService : Service() {
     private var focus: AudioFocusRequest? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var savedVolume = -1
+    private var alarmId = -1 // 鳴っているアラームのID (テスト時は -1)
     private var rampStep = 0
     private var rampRunnable: Runnable? = null
 
@@ -84,7 +85,7 @@ class AlarmService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_SNOOZE -> {
-                Scheduler.snooze(this)
+                Scheduler.snooze(this, alarmId)
                 stopSelf()
                 return START_NOT_STICKY
             }
@@ -99,6 +100,7 @@ class AlarmService : Service() {
         }
         if (isRinging) return START_NOT_STICKY
         isRinging = true
+        alarmId = intent?.getIntExtra(Scheduler.EXTRA_ID, -1) ?: -1
 
         audio = getSystemService(AUDIO_SERVICE) as AudioManager
         prefs = Prefs(this)

@@ -14,6 +14,7 @@ import android.provider.Settings
 import android.text.format.DateFormat
 import android.view.View
 import android.widget.Button
+import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
@@ -23,10 +24,9 @@ import java.util.Locale
 class MainActivity : Activity() {
 
     private lateinit var prefs: Prefs
-    private lateinit var time: TextView
+    private lateinit var list: LinearLayout
     private lateinit var status: TextView
     private lateinit var volumeLabel: TextView
-    private lateinit var enabled: Switch
     private lateinit var sound: TextView
     private lateinit var soundReset: Button
 
@@ -39,29 +39,14 @@ class MainActivity : Activity() {
         setContentView(R.layout.activity_main)
         prefs = Prefs(this)
 
-        time = findViewById(R.id.time)
+        list = findViewById(R.id.alarms)
         status = findViewById(R.id.status)
         volumeLabel = findViewById(R.id.volumeLabel)
-        enabled = findViewById(R.id.enabled)
         val volume = findViewById<SeekBar>(R.id.volume)
         val fallback = findViewById<Switch>(R.id.fallback)
 
-        time.setOnClickListener {
-            TimePickerDialog(this, { _, h, m ->
-                prefs.hour = h
-                prefs.minute = m
-                prefs.enabled = true
-                Scheduler.cancelSnooze(this)
-                Scheduler.apply(this)
-                render()
-            }, prefs.hour, prefs.minute, DateFormat.is24HourFormat(this)).show()
-        }
-
-        enabled.setOnCheckedChangeListener { _, on ->
-            if (prefs.enabled == on) return@setOnCheckedChangeListener
-            prefs.enabled = on
-            Scheduler.apply(this)
-            render()
+        findViewById<Button>(R.id.add).setOnClickListener {
+            pickTime(7, 0) { h, m -> save(Alarm(prefs.newId(), h, m, true)) }
         }
 
         volume.progress = prefs.volume
@@ -105,8 +90,46 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        Scheduler.apply(this)
+        Scheduler.applyAll(this)
         render()
+    }
+
+    private fun pickTime(hour: Int, minute: Int, onSet: (Int, Int) -> Unit) {
+        TimePickerDialog(this, { _, h, m -> onSet(h, m) }, hour, minute, DateFormat.is24HourFormat(this))
+            .show()
+    }
+
+    private fun save(alarm: Alarm) {
+        Scheduler.cancel(this, alarm.id)
+        prefs.upsert(alarm)
+        Scheduler.apply(this, alarm)
+        render()
+    }
+
+    private fun delete(alarm: Alarm) {
+        Scheduler.cancel(this, alarm.id)
+        prefs.remove(alarm.id)
+        render()
+    }
+
+    private fun renderAlarms(alarms: List<Alarm>) {
+        list.removeAllViews()
+        for (alarm in alarms) {
+            val row = layoutInflater.inflate(R.layout.item_alarm, list, false)
+            val time = row.findViewById<TextView>(R.id.time)
+            val enabled = row.findViewById<Switch>(R.id.enabled)
+            time.text = String.format(Locale.ROOT, "%02d:%02d", alarm.hour, alarm.minute)
+            time.alpha = if (alarm.enabled) 1f else 0.4f
+            time.setOnClickListener {
+                pickTime(alarm.hour, alarm.minute) { h, m ->
+                    save(alarm.copy(hour = h, minute = m, enabled = true))
+                }
+            }
+            enabled.isChecked = alarm.enabled
+            enabled.setOnCheckedChangeListener { _, on -> save(alarm.copy(enabled = on)) }
+            row.findViewById<Button>(R.id.delete).setOnClickListener { delete(alarm) }
+            list.addView(row)
+        }
     }
 
     @Deprecated("Deprecated in Java")
@@ -150,9 +173,8 @@ class MainActivity : Activity() {
     }
 
     private fun render() {
-        time.text = String.format(Locale.ROOT, "%02d:%02d", prefs.hour, prefs.minute)
-        enabled.isChecked = prefs.enabled
-        time.alpha = if (prefs.enabled) 1f else 0.4f
+        val alarms = prefs.alarms
+        renderAlarms(alarms)
         renderVolume()
         sound.text = "アラーム音  ${prefs.soundName ?: "端末のアラーム音"}"
         soundReset.visibility = if (prefs.soundUri != null) View.VISIBLE else View.GONE
@@ -161,11 +183,10 @@ class MainActivity : Activity() {
             Missing.NOTIFICATION -> "通知が許可されていません（タップで設定）"
             Missing.FULL_SCREEN -> "全画面通知が許可されていません（タップで設定）"
             Missing.EXACT_ALARM -> "アラームの許可がありません（タップで設定）"
-            null -> if (prefs.enabled) {
-                val at = Scheduler.nextTrigger(prefs.hour, prefs.minute)
+            null -> Scheduler.nextOf(alarms)?.let { at ->
                 val mins = (at - System.currentTimeMillis()) / 60_000 + 1
-                "${DateFormat.format("M/d (E)", Date(at))}  あと${mins / 60}時間${mins % 60}分"
-            } else "オフ"
+                "次回 ${DateFormat.format("M/d (E) HH:mm", Date(at))}  あと${mins / 60}時間${mins % 60}分"
+            } ?: "オフ"
         }
     }
 
