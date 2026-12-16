@@ -17,6 +17,7 @@ import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -209,9 +210,13 @@ class AlarmService : Service() {
         .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
         .build()
 
-    /** 端末のアラーム音を使い、読めなければ内蔵ビープ音にする */
+    /** 選んだ音声ファイル → 端末のアラーム音 → 内蔵ビープ音 の順に、再生できるものを使う */
     private fun createPlayer(): MediaPlayer? {
         val sources = listOf<(MediaPlayer) -> Unit>(
+            { mp ->
+                val uri = prefs.soundUri ?: error("no custom sound")
+                mp.setDataSource(this, Uri.parse(uri))
+            },
             { mp ->
                 val uri = RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_ALARM)
                     ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)

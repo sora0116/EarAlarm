@@ -9,8 +9,10 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.OpenableColumns
 import android.provider.Settings
 import android.text.format.DateFormat
+import android.view.View
 import android.widget.Button
 import android.widget.SeekBar
 import android.widget.Switch
@@ -25,6 +27,12 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var volumeLabel: TextView
     private lateinit var enabled: Switch
+    private lateinit var sound: TextView
+    private lateinit var soundReset: Button
+
+    companion object {
+        private const val REQUEST_SOUND = 1
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -69,6 +77,18 @@ class MainActivity : Activity() {
         fallback.isChecked = prefs.speakerFallback
         fallback.setOnCheckedChangeListener { _, on -> prefs.speakerFallback = on }
 
+        sound = findViewById(R.id.sound)
+        soundReset = findViewById(R.id.soundReset)
+        sound.setOnClickListener {
+            startActivityForResult(
+                Intent(Intent.ACTION_OPEN_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("audio/*"),
+                REQUEST_SOUND
+            )
+        }
+        soundReset.setOnClickListener { setSound(null) }
+
         findViewById<Button>(R.id.test).setOnClickListener {
             startForegroundService(Intent(this, AlarmService::class.java))
             startActivity(Intent(this, RingActivity::class.java))
@@ -89,6 +109,42 @@ class MainActivity : Activity() {
         render()
     }
 
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_SOUND || resultCode != RESULT_OK) return
+        setSound(data?.data)
+    }
+
+    /** 音声ファイルを保存 (null で端末のアラーム音に戻す)。再起動後も読めるよう権限を永続化する */
+    private fun setSound(uri: Uri?) {
+        prefs.soundUri?.let { old ->
+            try {
+                contentResolver.releasePersistableUriPermission(
+                    Uri.parse(old), Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: SecurityException) {
+            }
+        }
+        if (uri == null) {
+            prefs.soundUri = null
+            prefs.soundName = null
+        } else {
+            try {
+                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (_: SecurityException) {
+            }
+            prefs.soundUri = uri.toString()
+            prefs.soundName = displayName(uri)
+        }
+        render()
+    }
+
+    private fun displayName(uri: Uri): String =
+        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+            if (it.moveToFirst()) it.getString(0) else null
+        } ?: uri.lastPathSegment ?: "音声ファイル"
+
     override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, results: IntArray) {
         render()
     }
@@ -98,6 +154,8 @@ class MainActivity : Activity() {
         enabled.isChecked = prefs.enabled
         time.alpha = if (prefs.enabled) 1f else 0.4f
         renderVolume()
+        sound.text = "アラーム音  ${prefs.soundName ?: "端末のアラーム音"}"
+        soundReset.visibility = if (prefs.soundUri != null) View.VISIBLE else View.GONE
 
         status.text = when (missingPermission()) {
             Missing.NOTIFICATION -> "通知が許可されていません（タップで設定）"

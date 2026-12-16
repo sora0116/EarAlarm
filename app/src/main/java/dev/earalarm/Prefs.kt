@@ -22,6 +22,15 @@ class Prefs(context: Context) {
         get() = sp.getInt("volume", 60)
         set(v) = sp.edit().putInt("volume", v).apply()
 
+    /** アラーム音に使う音声ファイル (null なら端末のアラーム音) */
+    var soundUri: String?
+        get() = sp.getString("soundUri", null)
+        set(v) = sp.edit().putString("soundUri", v).apply()
+
+    var soundName: String?
+        get() = sp.getString("soundName", null)
+        set(v) = sp.edit().putString("soundName", v).apply()
+
     /** イヤホン未接続時にスピーカーで鳴らすか (false なら振動のみ) */
     var speakerFallback: Boolean
         get() = sp.getBoolean("speakerFallback", false)
