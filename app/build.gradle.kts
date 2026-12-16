@@ -15,9 +15,20 @@ android {
         versionName = "1.0"
     }
 
+    // 毎回同じキーで署名しないと、端末上のアプリを上書き更新できない
+    signingConfigs {
+        getByName("debug") {
+            storeFile = rootProject.file("signing.keystore")
+            storePassword = "android"
+            keyAlias = "earalarm"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
     compileOptions {
