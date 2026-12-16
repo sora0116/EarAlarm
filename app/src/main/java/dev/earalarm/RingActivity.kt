@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Bundle
+import android.view.View
 import android.widget.Button
 
 class RingActivity : Activity() {
@@ -22,7 +23,15 @@ class RingActivity : Activity() {
         setContentView(R.layout.activity_ring)
 
         findViewById<Button>(R.id.stop).setOnClickListener { send(AlarmService.ACTION_STOP) }
-        findViewById<Button>(R.id.snooze).setOnClickListener { send(AlarmService.ACTION_SNOOZE) }
+        val minutes = Prefs(this).alarm(intent.getIntExtra(Scheduler.EXTRA_ID, -1))?.snoozeMinutes ?: 0
+        findViewById<Button>(R.id.snooze).apply {
+            if (minutes > 0) {
+                text = "スヌーズ ${minutes}分"
+                setOnClickListener { send(AlarmService.ACTION_SNOOZE) }
+            } else {
+                visibility = View.GONE
+            }
+        }
 
         // RECEIVER_NOT_EXPORTED は Android 13 未満では無視される (定数はコンパイル時に埋め込まれる)
         @SuppressLint("InlinedApi")

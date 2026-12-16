@@ -26,59 +26,34 @@ class MainActivity : Activity() {
     private lateinit var prefs: Prefs
     private lateinit var list: LinearLayout
     private lateinit var status: TextView
-    private lateinit var volumeLabel: TextView
-    private lateinit var sound: TextView
-    private lateinit var soundReset: Button
+
+    /** 設定パネルを開いているアラームのID */
+    private val expanded = mutableSetOf<Int>()
+
+    /** 音声ファイル選択中のアラームID */
+    private var pickingSoundFor = -1
 
     companion object {
         private const val REQUEST_SOUND = 1
+        private const val STATE_EXPANDED = "expanded"
+        private const val STATE_PICKING = "picking"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         prefs = Prefs(this)
-
         list = findViewById(R.id.alarms)
         status = findViewById(R.id.status)
-        volumeLabel = findViewById(R.id.volumeLabel)
-        val volume = findViewById<SeekBar>(R.id.volume)
-        val fallback = findViewById<Switch>(R.id.fallback)
+
+        savedInstanceState?.let {
+            it.getIntArray(STATE_EXPANDED)?.let { ids -> expanded.addAll(ids.toList()) }
+            pickingSoundFor = it.getInt(STATE_PICKING, -1)
+        }
 
         findViewById<Button>(R.id.add).setOnClickListener {
             pickTime(7, 0) { h, m -> save(Alarm(prefs.newId(), h, m, true)) }
         }
-
-        volume.progress = prefs.volume
-        volume.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(s: SeekBar, v: Int, fromUser: Boolean) {
-                prefs.volume = v
-                renderVolume()
-            }
-            override fun onStartTrackingTouch(s: SeekBar) {}
-            override fun onStopTrackingTouch(s: SeekBar) {}
-        })
-
-        fallback.isChecked = prefs.speakerFallback
-        fallback.setOnCheckedChangeListener { _, on -> prefs.speakerFallback = on }
-
-        sound = findViewById(R.id.sound)
-        soundReset = findViewById(R.id.soundReset)
-        sound.setOnClickListener {
-            startActivityForResult(
-                Intent(Intent.ACTION_OPEN_DOCUMENT)
-                    .addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType("audio/*"),
-                REQUEST_SOUND
-            )
-        }
-        soundReset.setOnClickListener { setSound(null) }
-
-        findViewById<Button>(R.id.test).setOnClickListener {
-            startForegroundService(Intent(this, AlarmService::class.java))
-            startActivity(Intent(this, RingActivity::class.java))
-        }
-
         status.setOnClickListener { fixPermission() }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -88,17 +63,30 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putIntArray(STATE_EXPANDED, expanded.toIntArray())
+        outState.putInt(STATE_PICKING, pickingSoundFor)
+    }
+
     override fun onResume() {
         super.onResume()
         Scheduler.applyAll(this)
         render()
     }
 
+    override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, results: IntArray) {
+        render()
+    }
+
+    // ---- アラームの保存 ----
+
     private fun pickTime(hour: Int, minute: Int, onSet: (Int, Int) -> Unit) {
         TimePickerDialog(this, { _, h, m -> onSet(h, m) }, hour, minute, DateFormat.is24HourFormat(this))
             .show()
     }
 
+    /** 予約し直す必要のある変更 (時刻・オンオフ) */
     private fun save(alarm: Alarm) {
         Scheduler.cancel(this, alarm.id)
         prefs.upsert(alarm)
@@ -106,61 +94,53 @@ class MainActivity : Activity() {
         render()
     }
 
+    /** 鳴り方の設定だけの変更 (予約はそのまま) */
+    private fun update(alarm: Alarm, rerender: Boolean = true) {
+        prefs.upsert(alarm)
+        if (rerender) render()
+    }
+
+    /** 画面を作った後に保存された変更も含む、最新のアラーム */
+    private fun fresh(alarm: Alarm): Alarm = prefs.alarm(alarm.id) ?: alarm
+
     private fun delete(alarm: Alarm) {
         Scheduler.cancel(this, alarm.id)
         prefs.remove(alarm.id)
+        expanded.remove(alarm.id)
+        releaseSoundIfUnused(alarm.soundUri)
         render()
     }
 
-    private fun renderAlarms(alarms: List<Alarm>) {
-        list.removeAllViews()
-        for (alarm in alarms) {
-            val row = layoutInflater.inflate(R.layout.item_alarm, list, false)
-            val time = row.findViewById<TextView>(R.id.time)
-            val enabled = row.findViewById<Switch>(R.id.enabled)
-            time.text = String.format(Locale.ROOT, "%02d:%02d", alarm.hour, alarm.minute)
-            time.alpha = if (alarm.enabled) 1f else 0.4f
-            time.setOnClickListener {
-                pickTime(alarm.hour, alarm.minute) { h, m ->
-                    save(alarm.copy(hour = h, minute = m, enabled = true))
-                }
-            }
-            enabled.isChecked = alarm.enabled
-            enabled.setOnCheckedChangeListener { _, on -> save(alarm.copy(enabled = on)) }
-            row.findViewById<Button>(R.id.delete).setOnClickListener { delete(alarm) }
-            list.addView(row)
-        }
-    }
+    // ---- アラーム音 ----
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != REQUEST_SOUND || resultCode != RESULT_OK) return
-        setSound(data?.data)
+        val uri = data?.data ?: return
+        val alarm = prefs.alarm(pickingSoundFor) ?: return
+        pickingSoundFor = -1
+        try {
+            // 再起動後も読めるよう権限を永続化する
+            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        } catch (_: SecurityException) {
+        }
+        update(fresh(alarm).copy(soundUri = uri.toString(), soundName = displayName(uri)))
+        releaseSoundIfUnused(alarm.soundUri)
     }
 
-    /** 音声ファイルを保存 (null で端末のアラーム音に戻す)。再起動後も読めるよう権限を永続化する */
-    private fun setSound(uri: Uri?) {
-        prefs.soundUri?.let { old ->
-            try {
-                contentResolver.releasePersistableUriPermission(
-                    Uri.parse(old), Intent.FLAG_GRANT_READ_URI_PERMISSION
-                )
-            } catch (_: SecurityException) {
-            }
+    private fun resetSound(alarm: Alarm) {
+        update(fresh(alarm).copy(soundUri = null, soundName = null))
+        releaseSoundIfUnused(alarm.soundUri)
+    }
+
+    /** どのアラームも使わなくなったファイルの読み取り権限を手放す */
+    private fun releaseSoundIfUnused(uri: String?) {
+        if (uri == null || prefs.alarms.any { it.soundUri == uri }) return
+        try {
+            contentResolver.releasePersistableUriPermission(Uri.parse(uri), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        } catch (_: SecurityException) {
         }
-        if (uri == null) {
-            prefs.soundUri = null
-            prefs.soundName = null
-        } else {
-            try {
-                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            } catch (_: SecurityException) {
-            }
-            prefs.soundUri = uri.toString()
-            prefs.soundName = displayName(uri)
-        }
-        render()
     }
 
     private fun displayName(uri: Uri): String =
@@ -168,17 +148,11 @@ class MainActivity : Activity() {
             if (it.moveToFirst()) it.getString(0) else null
         } ?: uri.lastPathSegment ?: "音声ファイル"
 
-    override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, results: IntArray) {
-        render()
-    }
+    // ---- 表示 ----
 
     private fun render() {
         val alarms = prefs.alarms
         renderAlarms(alarms)
-        renderVolume()
-        sound.text = "アラーム音  ${prefs.soundName ?: "端末のアラーム音"}"
-        soundReset.visibility = if (prefs.soundUri != null) View.VISIBLE else View.GONE
-
         status.text = when (missingPermission()) {
             Missing.NOTIFICATION -> "通知が許可されていません（タップで設定）"
             Missing.FULL_SCREEN -> "全画面通知が許可されていません（タップで設定）"
@@ -190,9 +164,106 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun renderVolume() {
-        volumeLabel.text = "アラーム中の音量  ${prefs.volume}%"
+    private fun renderAlarms(alarms: List<Alarm>) {
+        list.removeAllViews()
+        for (alarm in alarms) list.addView(alarmRow(alarm))
     }
+
+    private fun alarmRow(alarm: Alarm): View {
+        val row = layoutInflater.inflate(R.layout.item_alarm, list, false)
+
+        row.findViewById<TextView>(R.id.time).apply {
+            text = String.format(Locale.ROOT, "%02d:%02d", alarm.hour, alarm.minute)
+            alpha = if (alarm.enabled) 1f else 0.4f
+            setOnClickListener {
+                pickTime(alarm.hour, alarm.minute) { h, m ->
+                    save(fresh(alarm).copy(hour = h, minute = m, enabled = true))
+                }
+            }
+        }
+        row.findViewById<Switch>(R.id.enabled).apply {
+            isChecked = alarm.enabled
+            setOnCheckedChangeListener { _, on -> save(fresh(alarm).copy(enabled = on)) }
+        }
+
+        val open = alarm.id in expanded
+        row.findViewById<View>(R.id.settings).visibility = if (open) View.VISIBLE else View.GONE
+        row.findViewById<Button>(R.id.expand).apply {
+            text = if (open) "▴" else "▾"
+            setOnClickListener {
+                if (!expanded.remove(alarm.id)) expanded.add(alarm.id)
+                render()
+            }
+        }
+        if (open) bindSettings(row, alarm)
+        return row
+    }
+
+    private fun bindSettings(row: View, alarm: Alarm) {
+        // 音量: ドラッグ中は表示だけ更新し、指を離したら保存
+        val volumeLabel = row.findViewById<TextView>(R.id.volumeLabel)
+        volumeLabel.text = "音量  ${alarm.volume}%"
+        row.findViewById<SeekBar>(R.id.volume).apply {
+            progress = alarm.volume
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: SeekBar, v: Int, fromUser: Boolean) {
+                    volumeLabel.text = "音量  ${v}%"
+                }
+                override fun onStartTrackingTouch(s: SeekBar) {}
+                override fun onStopTrackingTouch(s: SeekBar) {
+                    update(fresh(alarm).copy(volume = s.progress), rerender = false)
+                }
+            })
+        }
+
+        row.findViewById<Switch>(R.id.vibrate).apply {
+            isChecked = alarm.vibrate
+            setOnCheckedChangeListener { _, on -> update(fresh(alarm).copy(vibrate = on)) }
+        }
+
+        // スヌーズ: タップで オフ → 5分 → 10分 → 15分 → オフ と切り替え
+        row.findViewById<TextView>(R.id.snooze).apply {
+            text = "スヌーズ  " + if (alarm.snoozeMinutes > 0) "${alarm.snoozeMinutes}分" else "オフ"
+            setOnClickListener {
+                val choices = Alarm.SNOOZE_CHOICES
+                val next = choices[(choices.indexOf(alarm.snoozeMinutes) + 1) % choices.size]
+                if (next == 0) Scheduler.cancelSnoozeOf(this@MainActivity, alarm.id)
+                update(fresh(alarm).copy(snoozeMinutes = next))
+            }
+        }
+
+        row.findViewById<TextView>(R.id.sound).apply {
+            text = "アラーム音  ${alarm.soundName ?: "端末のアラーム音"}"
+            setOnClickListener {
+                pickingSoundFor = alarm.id
+                startActivityForResult(
+                    Intent(Intent.ACTION_OPEN_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("audio/*"),
+                    REQUEST_SOUND
+                )
+            }
+        }
+        row.findViewById<Button>(R.id.soundReset).apply {
+            visibility = if (alarm.soundUri != null) View.VISIBLE else View.GONE
+            setOnClickListener { resetSound(alarm) }
+        }
+
+        row.findViewById<Switch>(R.id.fallback).apply {
+            isChecked = alarm.speakerFallback
+            setOnCheckedChangeListener { _, on -> update(fresh(alarm).copy(speakerFallback = on)) }
+        }
+
+        row.findViewById<Button>(R.id.test).setOnClickListener {
+            startForegroundService(
+                Intent(this, AlarmService::class.java).putExtra(Scheduler.EXTRA_ID, alarm.id)
+            )
+            startActivity(Intent(this, RingActivity::class.java).putExtra(Scheduler.EXTRA_ID, alarm.id))
+        }
+        row.findViewById<Button>(R.id.delete).setOnClickListener { delete(alarm) }
+    }
+
+    // ---- 権限 ----
 
     private enum class Missing { NOTIFICATION, FULL_SCREEN, EXACT_ALARM }
 

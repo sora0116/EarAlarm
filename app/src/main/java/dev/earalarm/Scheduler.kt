@@ -11,7 +11,6 @@ object Scheduler {
     const val ACTION_FIRE = "dev.earalarm.FIRE"
     const val ACTION_SNOOZE_FIRE = "dev.earalarm.SNOOZE_FIRE"
     const val EXTRA_ID = "dev.earalarm.ID"
-    const val SNOOZE_MINUTES = 5
     private const val CODE_LEGACY = 0
     private const val CODE_SNOOZE = 1
     private const val CODE_ALARM_BASE = 1000
@@ -55,10 +54,11 @@ object Scheduler {
         cancelSnoozeOf(context, id)
     }
 
-    fun snooze(context: Context, id: Int) {
+    fun snooze(context: Context, id: Int, minutes: Int) {
+        if (minutes <= 0) return
         Prefs(context).snoozeId = id
         set(
-            context, System.currentTimeMillis() + SNOOZE_MINUTES * 60_000L,
+            context, System.currentTimeMillis() + minutes * 60_000L,
             ACTION_SNOOZE_FIRE, CODE_SNOOZE, id
         )
     }

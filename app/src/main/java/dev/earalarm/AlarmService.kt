@@ -53,13 +53,12 @@ class AlarmService : Service() {
 
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var audio: AudioManager
-    private lateinit var prefs: Prefs
+    private var alarm = Alarm(-1, 0, 0, true) // 鳴っているアラーム (設定を含む)
     private var player: MediaPlayer? = null
     private var vibrator: Vibrator? = null
     private var focus: AudioFocusRequest? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var savedVolume = -1
-    private var alarmId = -1 // 鳴っているアラームのID (テスト時は -1)
     private var rampStep = 0
     private var rampRunnable: Runnable? = null
 
@@ -72,7 +71,7 @@ class AlarmService : Service() {
     private val noisyReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             stopAudio() // ここで音量を戻せばイヤホン側の音量が元に戻る
-            if (prefs.speakerFallback) handler.postDelayed({ evaluate() }, 500)
+            if (alarm.speakerFallback) handler.postDelayed({ evaluate() }, 500)
         }
     }
 
@@ -85,10 +84,14 @@ class AlarmService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_SNOOZE -> {
-                Scheduler.snooze(this, alarmId)
+                Scheduler.snooze(this, alarm.id, alarm.snoozeMinutes)
                 stopSelf()
                 return START_NOT_STICKY
             }
+        }
+        if (!isRinging) {
+            val id = intent?.getIntExtra(Scheduler.EXTRA_ID, -1) ?: -1
+            alarm = Prefs(this).alarm(id) ?: Alarm(id, 0, 0, true)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(
@@ -100,15 +103,13 @@ class AlarmService : Service() {
         }
         if (isRinging) return START_NOT_STICKY
         isRinging = true
-        alarmId = intent?.getIntExtra(Scheduler.EXTRA_ID, -1) ?: -1
 
         audio = getSystemService(AUDIO_SERVICE) as AudioManager
-        prefs = Prefs(this)
         wakeLock = (getSystemService(POWER_SERVICE) as PowerManager)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "EarAlarm:ring")
             .apply { acquire(TIMEOUT_MS + 5_000) }
 
-        startVibration()
+        if (alarm.vibrate) startVibration()
         registerReceiver(noisyReceiver, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
         // 登録直後に現在の接続デバイスで onAudioDevicesAdded が呼ばれ、evaluate() が走る
         audio.registerAudioDeviceCallback(deviceCallback, handler)
@@ -135,7 +136,7 @@ class AlarmService : Service() {
     private fun evaluate() {
         if (!isRinging) return
         val headset = findHeadset()
-        val wantAudio = headset != null || prefs.speakerFallback
+        val wantAudio = headset != null || alarm.speakerFallback
         val p = player
         when {
             wantAudio && p == null -> startAudio(headset)
@@ -171,7 +172,7 @@ class AlarmService : Service() {
         // 元の音量を保存し、小さめの音から設定値まで徐々に上げる
         savedVolume = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
         val maxVol = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-        val target = (maxVol * prefs.volume / 100f).roundToInt().coerceIn(1, maxVol)
+        val target = (maxVol * alarm.volume / 100f).roundToInt().coerceIn(1, maxVol)
         val start = max(1, target / 3)
         rampStep = 0
         setVolume(start)
@@ -216,7 +217,7 @@ class AlarmService : Service() {
     private fun createPlayer(): MediaPlayer? {
         val sources = listOf<(MediaPlayer) -> Unit>(
             { mp ->
-                val uri = prefs.soundUri ?: error("no custom sound")
+                val uri = alarm.soundUri ?: error("no custom sound")
                 mp.setDataSource(this, Uri.parse(uri))
             },
             { mp ->
@@ -272,7 +273,9 @@ class AlarmService : Service() {
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         val ring = PendingIntent.getActivity(
             this, 0,
-            Intent(this, RingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            Intent(this, RingActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra(Scheduler.EXTRA_ID, alarm.id),
             flags
         )
         val stop = PendingIntent.getService(
@@ -281,7 +284,7 @@ class AlarmService : Service() {
         val snooze = PendingIntent.getService(
             this, 2, Intent(this, AlarmService::class.java).setAction(ACTION_SNOOZE), flags
         )
-        return Notification.Builder(this, CHANNEL)
+        val builder = Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle("アラーム")
             .setCategory(Notification.CATEGORY_ALARM)
@@ -289,7 +292,9 @@ class AlarmService : Service() {
             .setContentIntent(ring)
             .setFullScreenIntent(ring, true)
             .addAction(Notification.Action.Builder(null, "停止", stop).build())
-            .addAction(Notification.Action.Builder(null, "スヌーズ", snooze).build())
-            .build()
+        if (alarm.snoozeMinutes > 0) {
+            builder.addAction(Notification.Action.Builder(null, "スヌーズ", snooze).build())
+        }
+        return builder.build()
     }
 }
