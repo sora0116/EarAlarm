@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">EarAlarm</string>
+
+    <!-- Alarm list -->
+    <string name="add">+ Add</string>
+    <string name="alarm_settings">Alarm settings</string>
+    <string name="next_alarm">Next %1$s · in %2$d h %3$d min</string>
+    <string name="off">Off</string>
+
+    <!-- Permissions -->
+    <string name="perm_notification">Notifications are not allowed (tap to open settings)</string>
+    <string name="perm_full_screen">Full-screen notifications are not allowed (tap to open settings)</string>
+    <string name="perm_exact_alarm">Alarms &amp; reminders permission is missing (tap to open settings)</string>
+
+    <!-- Per-alarm settings -->
+    <string name="volume_label">Volume  %d%%</string>
+    <string name="vibration">Vibration</string>
+    <string name="snooze_label">Snooze  %s</string>
+    <string name="minutes">%d min</string>
+    <string name="sound_label">Sound  %s</string>
+    <string name="default_sound">Device alarm sound</string>
+    <string name="audio_file">Audio file</string>
+    <string name="reset_sound">Use default</string>
+    <string name="speaker_fallback">Use speaker when no earphones are connected</string>
+    <string name="test">Test</string>
+    <string name="delete">Delete</string>
+
+    <!-- Ringing -->
+    <string name="alarm">Alarm</string>
+    <string name="stop">Stop</string>
+    <string name="snooze">Snooze</string>
+    <string name="snooze_minutes">Snooze %d min</string>
+</resources>

@@ -52,7 +52,7 @@ class Prefs(context: Context) {
                     soundName = when {
                         !o.has("soundUri") -> sp.getString("soundName", null)
                         o.isNull("soundUri") -> null
-                        else -> o.optString("soundName", "音声ファイル")
+                        else -> o.optString("soundName").takeIf { it.isNotEmpty() }
                     },
                     speakerFallback = o.optBoolean("speakerFallback", sp.getBoolean("speakerFallback", false)),
                 )
@@ -66,7 +66,7 @@ class Prefs(context: Context) {
                     .put("enabled", it.enabled).put("volume", it.volume).put("vibrate", it.vibrate)
                     .put("snoozeMinutes", it.snoozeMinutes).put("speakerFallback", it.speakerFallback)
                 if (it.soundUri != null) {
-                    o.put("soundUri", it.soundUri).put("soundName", it.soundName ?: "音声ファイル")
+                    o.put("soundUri", it.soundUri).put("soundName", it.soundName ?: "")
                 } else {
                     // 「端末のアラーム音」を選んだことを明示 (旧共通設定を引き継がないように)
                     o.put("soundUri", JSONObject.NULL)

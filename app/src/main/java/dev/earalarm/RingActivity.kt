@@ -26,7 +26,7 @@ class RingActivity : Activity() {
         val minutes = Prefs(this).alarm(intent.getIntExtra(Scheduler.EXTRA_ID, -1))?.snoozeMinutes ?: 0
         findViewById<Button>(R.id.snooze).apply {
             if (minutes > 0) {
-                text = "スヌーズ ${minutes}分"
+                text = getString(R.string.snooze_minutes, minutes)
                 setOnClickListener { send(AlarmService.ACTION_SNOOZE) }
             } else {
                 visibility = View.GONE

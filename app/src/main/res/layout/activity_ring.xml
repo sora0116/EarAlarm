@@ -10,7 +10,7 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="2"
-        android:text="停止"
+        android:text="@string/stop"
         android:textColor="#FFFFFF"
         android:textSize="40sp" />
 
@@ -21,7 +21,7 @@
         android:layout_height="0dp"
         android:layout_weight="1"
         android:background="#1A1A1A"
-        android:text="スヌーズ 5分"
+        android:text="@string/snooze"
         android:textColor="#AAAAAA"
         android:textSize="20sp" />
 </LinearLayout>

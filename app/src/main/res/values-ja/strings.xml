@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- アラーム一覧 -->
+    <string name="add">＋ 追加</string>
+    <string name="alarm_settings">アラームの設定</string>
+    <string name="next_alarm">次回 %1$s  あと%2$d時間%3$d分</string>
+    <string name="off">オフ</string>
+
+    <!-- 権限 -->
+    <string name="perm_notification">通知が許可されていません（タップで設定）</string>
+    <string name="perm_full_screen">全画面通知が許可されていません（タップで設定）</string>
+    <string name="perm_exact_alarm">アラームの許可がありません（タップで設定）</string>
+
+    <!-- アラームごとの設定 -->
+    <string name="volume_label">音量  %d%%</string>
+    <string name="vibration">バイブレーション</string>
+    <string name="snooze_label">スヌーズ  %s</string>
+    <string name="minutes">%d分</string>
+    <string name="sound_label">アラーム音  %s</string>
+    <string name="default_sound">端末のアラーム音</string>
+    <string name="audio_file">音声ファイル</string>
+    <string name="reset_sound">既定に戻す</string>
+    <string name="speaker_fallback">イヤホン未接続時はスピーカーで鳴らす</string>
+    <string name="test">テスト</string>
+    <string name="delete">削除</string>
+
+    <!-- 鳴動 -->
+    <string name="alarm">アラーム</string>
+    <string name="stop">停止</string>
+    <string name="snooze">スヌーズ</string>
+    <string name="snooze_minutes">スヌーズ %d分</string>
+</resources>

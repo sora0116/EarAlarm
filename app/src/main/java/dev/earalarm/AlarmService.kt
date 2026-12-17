@@ -261,15 +261,14 @@ class AlarmService : Service() {
 
     private fun buildNotification(): Notification {
         val nm = getSystemService(NotificationManager::class.java)
-        if (nm.getNotificationChannel(CHANNEL) == null) {
-            nm.createNotificationChannel(
-                NotificationChannel(CHANNEL, "アラーム", NotificationManager.IMPORTANCE_HIGH).apply {
-                    setSound(null, null)
-                    enableVibration(false)
-                    setBypassDnd(true)
-                }
-            )
-        }
+        // 毎回呼ぶことで、言語を切り替えたときにチャンネル名も更新される
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL, getString(R.string.alarm), NotificationManager.IMPORTANCE_HIGH).apply {
+                setSound(null, null)
+                enableVibration(false)
+                setBypassDnd(true)
+            }
+        )
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         val ring = PendingIntent.getActivity(
             this, 0,
@@ -286,14 +285,14 @@ class AlarmService : Service() {
         )
         val builder = Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("アラーム")
+            .setContentTitle(getString(R.string.alarm))
             .setCategory(Notification.CATEGORY_ALARM)
             .setOngoing(true)
             .setContentIntent(ring)
             .setFullScreenIntent(ring, true)
-            .addAction(Notification.Action.Builder(null, "停止", stop).build())
+            .addAction(Notification.Action.Builder(null, getString(R.string.stop), stop).build())
         if (alarm.snoozeMinutes > 0) {
-            builder.addAction(Notification.Action.Builder(null, "スヌーズ", snooze).build())
+            builder.addAction(Notification.Action.Builder(null, getString(R.string.snooze), snooze).build())
         }
         return builder.build()
     }

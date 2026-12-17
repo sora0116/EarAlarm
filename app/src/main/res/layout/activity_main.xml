@@ -23,7 +23,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:minWidth="0dp"
-            android:text="＋ 追加"
+            android:text="@string/add"
             android:textColor="#FFFFFF"
             android:textSize="16sp" />
 

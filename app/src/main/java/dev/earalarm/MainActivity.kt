@@ -143,10 +143,10 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun displayName(uri: Uri): String =
+    private fun displayName(uri: Uri): String? =
         contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
             if (it.moveToFirst()) it.getString(0) else null
-        } ?: uri.lastPathSegment ?: "音声ファイル"
+        } ?: uri.lastPathSegment
 
     // ---- 表示 ----
 
@@ -154,14 +154,21 @@ class MainActivity : Activity() {
         val alarms = prefs.alarms
         renderAlarms(alarms)
         status.text = when (missingPermission()) {
-            Missing.NOTIFICATION -> "通知が許可されていません（タップで設定）"
-            Missing.FULL_SCREEN -> "全画面通知が許可されていません（タップで設定）"
-            Missing.EXACT_ALARM -> "アラームの許可がありません（タップで設定）"
+            Missing.NOTIFICATION -> getString(R.string.perm_notification)
+            Missing.FULL_SCREEN -> getString(R.string.perm_full_screen)
+            Missing.EXACT_ALARM -> getString(R.string.perm_exact_alarm)
             null -> Scheduler.nextOf(alarms)?.let { at ->
-                val mins = (at - System.currentTimeMillis()) / 60_000 + 1
-                "次回 ${DateFormat.format("M/d (E) HH:mm", Date(at))}  あと${mins / 60}時間${mins % 60}分"
-            } ?: "オフ"
+                val mins = ((at - System.currentTimeMillis()) / 60_000 + 1).toInt()
+                getString(R.string.next_alarm, formatDateTime(at), mins / 60, mins % 60)
+            } ?: getString(R.string.off)
         }
+    }
+
+    /** 端末の言語と12/24時間表示に合わせた「月日 曜日 時刻」 */
+    private fun formatDateTime(at: Long): String {
+        val skeleton = "MMMdEEE" + if (DateFormat.is24HourFormat(this)) "Hm" else "hma"
+        val pattern = DateFormat.getBestDateTimePattern(Locale.getDefault(), skeleton)
+        return DateFormat.format(pattern, Date(at)).toString()
     }
 
     private fun renderAlarms(alarms: List<Alarm>) {
@@ -202,12 +209,12 @@ class MainActivity : Activity() {
     private fun bindSettings(row: View, alarm: Alarm) {
         // 音量: ドラッグ中は表示だけ更新し、指を離したら保存
         val volumeLabel = row.findViewById<TextView>(R.id.volumeLabel)
-        volumeLabel.text = "音量  ${alarm.volume}%"
+        volumeLabel.text = getString(R.string.volume_label, alarm.volume)
         row.findViewById<SeekBar>(R.id.volume).apply {
             progress = alarm.volume
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(s: SeekBar, v: Int, fromUser: Boolean) {
-                    volumeLabel.text = "音量  ${v}%"
+                    volumeLabel.text = getString(R.string.volume_label, v)
                 }
                 override fun onStartTrackingTouch(s: SeekBar) {}
                 override fun onStopTrackingTouch(s: SeekBar) {
@@ -223,7 +230,11 @@ class MainActivity : Activity() {
 
         // スヌーズ: タップで オフ → 5分 → 10分 → 15分 → オフ と切り替え
         row.findViewById<TextView>(R.id.snooze).apply {
-            text = "スヌーズ  " + if (alarm.snoozeMinutes > 0) "${alarm.snoozeMinutes}分" else "オフ"
+            text = getString(
+                R.string.snooze_label,
+                if (alarm.snoozeMinutes > 0) getString(R.string.minutes, alarm.snoozeMinutes)
+                else getString(R.string.off)
+            )
             setOnClickListener {
                 val choices = Alarm.SNOOZE_CHOICES
                 val next = choices[(choices.indexOf(alarm.snoozeMinutes) + 1) % choices.size]
@@ -233,7 +244,13 @@ class MainActivity : Activity() {
         }
 
         row.findViewById<TextView>(R.id.sound).apply {
-            text = "アラーム音  ${alarm.soundName ?: "端末のアラーム音"}"
+            text = getString(
+                R.string.sound_label,
+                when {
+                    alarm.soundUri == null -> getString(R.string.default_sound)
+                    else -> alarm.soundName ?: getString(R.string.audio_file)
+                }
+            )
             setOnClickListener {
                 pickingSoundFor = alarm.id
                 startActivityForResult(

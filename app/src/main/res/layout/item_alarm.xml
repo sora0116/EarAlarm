@@ -31,6 +31,7 @@
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:minWidth="0dp"
+            android:contentDescription="@string/alarm_settings"
             android:text="▾"
             android:textColor="#888888"
             android:textSize="20sp" />
@@ -65,7 +66,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="バイブレーション"
+            android:text="@string/vibration"
             android:textColor="#CCCCCC"
             android:textSize="14sp" />
 
@@ -103,7 +104,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:minWidth="0dp"
-                android:text="既定に戻す"
+                android:text="@string/reset_sound"
                 android:textColor="#888888"
                 android:textSize="12sp" />
         </LinearLayout>
@@ -113,7 +114,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="イヤホン未接続時はスピーカーで鳴らす"
+            android:text="@string/speaker_fallback"
             android:textColor="#CCCCCC"
             android:textSize="14sp" />
 
@@ -128,7 +129,7 @@
                 style="?android:attr/borderlessButtonStyle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="テスト"
+                android:text="@string/test"
                 android:textColor="#FFFFFF" />
 
             <View
@@ -141,7 +142,7 @@
                 style="?android:attr/borderlessButtonStyle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="削除"
+                android:text="@string/delete"
                 android:textColor="#FF6E6E" />
         </LinearLayout>
     </LinearLayout>
