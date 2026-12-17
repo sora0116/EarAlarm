@@ -111,6 +111,11 @@ class Prefs(context: Context) {
         return list
     }
 
+    /** アプリの言語 ("" は端末の設定)。Android 12 以前でのみ使う */
+    var language: String
+        get() = sp.getString("language", "") ?: ""
+        set(v) = sp.edit().putString("language", v).apply()
+
     /** スヌーズ中のアラームID (なければ -1) */
     var snoozeId: Int
         get() = sp.getInt("snoozeId", -1)

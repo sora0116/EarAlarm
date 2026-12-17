@@ -2,8 +2,10 @@ package dev.earalarm
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.NotificationManager
 import android.app.TimePickerDialog
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -18,6 +20,7 @@ import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
+import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
@@ -26,6 +29,7 @@ class MainActivity : Activity() {
     private lateinit var prefs: Prefs
     private lateinit var list: LinearLayout
     private lateinit var status: TextView
+    private lateinit var language: TextView
 
     /** 設定パネルを開いているアラームのID */
     private val expanded = mutableSetOf<Int>()
@@ -37,6 +41,10 @@ class MainActivity : Activity() {
         private const val REQUEST_SOUND = 1
         private const val STATE_EXPANDED = "expanded"
         private const val STATE_PICKING = "picking"
+    }
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(Lang.wrap(newBase))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -55,6 +63,8 @@ class MainActivity : Activity() {
             pickTime(7, 0) { h, m -> save(Alarm(prefs.newId(), h, m, true)) }
         }
         status.setOnClickListener { fixPermission() }
+        language = findViewById(R.id.language)
+        language.setOnClickListener { chooseLanguage() }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -148,11 +158,37 @@ class MainActivity : Activity() {
             if (it.moveToFirst()) it.getString(0) else null
         } ?: uri.lastPathSegment
 
+    // ---- 言語 ----
+
+    private fun languageName(tag: String): String = getString(
+        when (tag) {
+            "en" -> R.string.language_en
+            "ja" -> R.string.language_ja
+            else -> R.string.language_system
+        }
+    )
+
+    private fun chooseLanguage() {
+        val current = Lang.current(this)
+        AlertDialog.Builder(this)
+            .setTitle(R.string.language)
+            .setSingleChoiceItems(
+                Lang.TAGS.map { languageName(it) }.toTypedArray(),
+                Lang.TAGS.indexOf(current).coerceAtLeast(0)
+            ) { dialog, which ->
+                dialog.dismiss()
+                val tag = Lang.TAGS[which]
+                if (tag != current) Lang.set(this, tag)
+            }
+            .show()
+    }
+
     // ---- 表示 ----
 
     private fun render() {
         val alarms = prefs.alarms
         renderAlarms(alarms)
+        language.text = getString(R.string.language_label, languageName(Lang.current(this)))
         status.text = when (missingPermission()) {
             Missing.NOTIFICATION -> getString(R.string.perm_notification)
             Missing.FULL_SCREEN -> getString(R.string.perm_full_screen)
@@ -167,8 +203,9 @@ class MainActivity : Activity() {
     /** 端末の言語と12/24時間表示に合わせた「月日 曜日 時刻」 */
     private fun formatDateTime(at: Long): String {
         val skeleton = "MMMdEEE" + if (DateFormat.is24HourFormat(this)) "Hm" else "hma"
-        val pattern = DateFormat.getBestDateTimePattern(Locale.getDefault(), skeleton)
-        return DateFormat.format(pattern, Date(at)).toString()
+        val locale = Lang.locale(this)
+        val pattern = DateFormat.getBestDateTimePattern(locale, skeleton)
+        return SimpleDateFormat(pattern, locale).format(Date(at))
     }
 
     private fun renderAlarms(alarms: List<Alarm>) {

@@ -21,7 +21,7 @@ Most alarm apps play through the speaker even when earphones are plugged in. Ear
 - Stop and snooze screen shown over the lock screen
 - Stops automatically after ringing for 10 minutes
 - Alarms are restored after a reboot or a change of time or time zone
-- English and Japanese (follows the device language)
+- English and Japanese (follows the device language, or choose one in the app)
 
 ## Requirements
 
@@ -52,6 +52,7 @@ On first launch the app asks for notification permission. If a required permissi
 - **Tap the time**: change it
 - **Switch**: turn the alarm on or off
 - **▾**: open that alarm's settings (volume, vibration, snooze, sound, speaker fallback, test, delete)
+- **Language**: choose System default, English or 日本語 (on Android 13 or later this is the same setting as the system's per-app language)
 
 ## Notes
 

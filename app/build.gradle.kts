@@ -31,6 +31,12 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+    // アプリ内で言語を切り替えるので、App Bundle でも全言語を含める
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

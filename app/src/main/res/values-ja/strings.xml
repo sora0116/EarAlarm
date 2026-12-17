@@ -6,6 +6,11 @@
     <string name="next_alarm">次回 %1$s  あと%2$d時間%3$d分</string>
     <string name="off">オフ</string>
 
+    <!-- 言語 -->
+    <string name="language_label">言語  %s</string>
+    <string name="language">言語</string>
+    <string name="language_system">端末の設定</string>
+
     <!-- 権限 -->
     <string name="perm_notification">通知が許可されていません（タップで設定）</string>
     <string name="perm_full_screen">全画面通知が許可されていません（タップで設定）</string>

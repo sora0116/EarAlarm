@@ -16,6 +16,10 @@ class RingActivity : Activity() {
         override fun onReceive(context: Context, intent: Intent) = finish()
     }
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(Lang.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setShowWhenLocked(true)

@@ -8,6 +8,13 @@
     <string name="next_alarm">Next %1$s · in %2$d h %3$d min</string>
     <string name="off">Off</string>
 
+    <!-- Language -->
+    <string name="language_label">Language  %s</string>
+    <string name="language">Language</string>
+    <string name="language_system">System default</string>
+    <string name="language_en" translatable="false">English</string>
+    <string name="language_ja" translatable="false">日本語</string>
+
     <!-- Permissions -->
     <string name="perm_notification">Notifications are not allowed (tap to open settings)</string>
     <string name="perm_full_screen">Full-screen notifications are not allowed (tap to open settings)</string>
